@@ -49,6 +49,11 @@ main{padding:18px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(saf
 .tip b{color:var(--teal)}
 .tipbtn{margin-top:10px;border:0;background:transparent;color:var(--teal);font-weight:700;font-size:15px;padding:4px 0}
 .got{font-weight:900;font-size:22px;margin-top:2px}
+.ipa{font-family:"Fira Sans","Segoe UI","Lucida Sans Unicode","Arial Unicode MS",sans-serif;color:var(--teal);font-size:20px;font-weight:500;margin:0 0 2px}
+.ans{background:#fff;border-radius:10px;padding:10px 12px;margin-top:8px}
+.ans .en{font-weight:900;font-size:22px;line-height:1.2}
+.ans .ipa{font-size:17px;margin:2px 0 0}
+.ans .tr{color:var(--muted)}
 .btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
 .btn{border:0;border-radius:12px;padding:14px 10px;font-weight:700;font-size:16px;background:#fff;box-shadow:inset 0 0 0 2px var(--ink);display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px}
 .btn.main{background:var(--ink);color:#fff;box-shadow:none;grid-column:1/-1;font-size:17px;min-height:58px}
@@ -122,6 +127,8 @@ function setData(rows, src) {
   var h = rows[0] || [];
   // New table: Юнит | Раздел | English | Перевод | Подсказка. Old table (4 columns): Раздел | English | ...
   var five = /юнит|unit/i.test(String(h[0] || "")) && /раздел|section/i.test(String(h[1] || ""));
+  var ipaCol = -1;
+  for (var c = 0; c < h.length; c++) if (/транскр|transcr|ipa/i.test(String(h[c] || ""))) ipaCol = c;
   var lastU = "", lastS = "";
   rows.forEach(function (r, n) {
     var u, sec, en, ru, tip;
@@ -136,12 +143,13 @@ function setData(rows, src) {
     u = u || lastU || "Unit 1"; sec = sec || lastS || "Без раздела";   // empty cell = same as the row above
     lastU = u; lastS = sec;
     if (UNITS.indexOf(u) < 0) UNITS.push(u);
-    ITEMS.push({unit: u, sec: sec, en: en, ru: String(ru || "").trim(), tip: String(tip || "").trim(), kind: isSentence(en) ? "sent" : "word"});
+    ITEMS.push({unit: u, sec: sec, en: en, ru: String(ru || "").trim(), tip: String(tip || "").trim(), ipa: fmtIpa(ipaCol >= 0 ? r[ipaCol] : ""), kind: isSentence(en) ? "sent" : "word"});
   });
   source = src;
   if (UNITS.indexOf(S.unit) < 0) S.unit = UNITS[0];
   fixSec();
 }
+function fmtIpa(t) { t = String(t || "").trim(); if (!t) return ""; if (!/^[\/\[]/.test(t)) t = "/" + t.replace(/^\/|\/$/g, "") + "/"; return t; }
 function secsOf(u) { var a = []; ITEMS.forEach(function (x) { if (x.unit === u && a.indexOf(x.sec) < 0) a.push(x.sec); }); return a; }
 function fixSec() { var L = secsOf(S.unit); if (L.indexOf(S.sec) < 0) S.sec = L[0]; }
 function sheetId(link) { var m = String(link).match(/\/d\/([a-zA-Z0-9_-]{20,})/); return m ? m[1] : (/^[a-zA-Z0-9_-]{20,}$/.test(link) ? link : null); }
@@ -261,9 +269,9 @@ function startRec(item) {
   // iPhone Safari often returns nothing for short words with interimResults=false,
   // so we listen continuously, keep the latest guess, and stop ourselves after a short pause.
   rec.lang = "en-US"; rec.interimResults = true; rec.maxAlternatives = 5; rec.continuous = true;
-  var buf = [], me = rec, silence = null, done = false;
+  var buf = [], me = rec, silence = null, done = false, conf = 0;
   function finish() { if (done) return; done = true; clearTimeout(silence); listening = false;
-    if (buf.length && buf[0]) judge(item, buf);
+    if (buf.length && buf[0]) judge(item, buf, conf);
     else { if (!last) last = {en: item.en, info: "Ничего не услышал. Нажми, дождись «Слушаю…» и сразу говори — чётко и ближе к микрофону."}; render(); } }
   rec.onresult = function (e) {
     var all = "", r, a, lastAlts = [];
@@ -271,6 +279,7 @@ function startRec(item) {
     var L = e.results[e.results.length - 1];
     for (a = 0; a < L.length; a++) lastAlts.push(L[a].transcript);
     buf = [all.trim()].concat(lastAlts);
+    conf = L[0] && typeof L[0].confidence === "number" ? L[0].confidence : 0;
     clearTimeout(silence);
     silence = setTimeout(function () { try { me.stop(); } catch (x) {} }, item.kind === "word" ? 1000 : 1700);
   };
@@ -286,14 +295,25 @@ function startRec(item) {
   try { rec.start(); } catch (e) { listening = false; render(); return; }
   setTimeout(function () { if (!done) { try { me.stop(); } catch (x) {} setTimeout(finish, 800); } }, item.kind === "word" ? 7000 : 16000);
 }
-function judge(item, alts) {
+// STRICT: only the phone's single best guess counts (not its 2nd-5th guesses),
+// a word must be said on its own (no extra words), and a low-confidence guess is not accepted.
+function strictWord(target, heard) {
+  var T = toks(target), H = toks(heard);
+  if (!H.length) return false;
+  if (T.length === 1) return H.every(function (w) { return same(T[0], w); });
+  var ok = align(target, heard);
+  return ok.every(Boolean) && H.length <= T.length + 1;
+}
+function judge(item, alts, conf) {
+  var top = alts[0] || "";
   if (item.kind === "word") {
-    var ok = matchWord(item.en, alts);
-    last = {en: item.en, ok: ok, heard: closest(item.en, alts)};
+    var ok = strictWord(item.en, top), unsure = ok && conf > 0 && conf < 0.6;
+    if (unsure) ok = false;
+    last = {en: item.en, ok: ok, heard: top, unsure: unsure};
     S.res[item.en] = ok ? 0 : 1;
   } else {
-    var b = bestAlign(item.en, alts), errs = b.ok.filter(function (x) { return !x; }).length;
-    last = {en: item.en, ok: errs === 0, align: b.ok, errs: errs, heard: b.heard};
+    var al = align(item.en, top), errs = al.filter(function (x) { return !x; }).length;
+    last = {en: item.en, ok: errs === 0, align: al, errs: errs, heard: top};
     S.res[item.en] = errs;
   }
   save(); render();
@@ -342,13 +362,18 @@ function controls(it) {
   if (!canRec && recBlobUrl) h += '<audio controls src="' + recBlobUrl + '"></audio><p class="mini">Послушай себя, потом нажми «Послушать» и сравни.</p>';
   return h;
 }
+function answer(it) {
+  return '<div class="ans"><div class="en">' + esc(it.en) + "</div>" + (it.ipa ? '<div class="ipa">' + esc(it.ipa) + "</div>" : "") +
+    (it.ru ? '<div class="tr">' + esc(it.ru) + "</div>" : "") + "</div>";
+}
 function resultBox(it) {
   if (!last || last.en !== it.en) return "";
   if (last.info) return '<div class="res inf">' + esc(last.info) + "</div>";
   if (it.kind === "word") {
     return last.ok
-      ? '<div class="res ok"><h3>✓ Услышал правильно</h3><div class="got">' + esc(it.en) + "</div></div>"
-      : '<div class="res bad"><h3>✗ Пока не то</h3><span class="heard">Услышал: «' + esc(last.heard || "—") + "»</span>" +
+      ? '<div class="res ok"><h3>✓ Услышал правильно</h3>' + answer(it) + "</div>"
+      : '<div class="res bad"><h3>✗ Пока не то</h3><span class="heard">Услышал: «' + esc(last.heard || "—") + "»" +
+        (last.unsure ? " — но неуверенно. Скажи чётче." : "") + "</span>" + answer(it) +
         (it.tip ? '<div style="margin-top:8px"><b>Как правильно:</b> ' + esc(it.tip) + "</div>" : "") +
         '<div class="nav"><button class="btn" data-say="' + esc(it.en) + '">🔊 Послушать ещё раз</button></div></div>';
   }
@@ -356,6 +381,8 @@ function resultBox(it) {
   it.en.split(/\s+/).forEach(function (w, k) { if (!last.align[k] && tips.length < 3) { var t = tipFor(w); if (t) tips.push("<div class='tip'><b>" + esc(t.en) + "</b> — " + esc(t.tip) + "</div>"); } });
   return '<div class="res ' + (last.errs === 0 ? "ok" : "bad") + '"><h3>' + (last.errs === 0 ? "✓ Услышал правильно" : "✗ Не распознал слов: " + last.errs) + "</h3>" +
     '<div class="sent" style="font-size:20px;margin:6px 0">' + coloured(it.en, last.align) + "</div>" +
+    (it.ipa ? '<div class="ipa" style="font-size:16px">' + esc(it.ipa) + "</div>" : "") +
+    (it.ru ? '<div class="ru" style="margin-bottom:6px">' + esc(it.ru) + "</div>" : "") +
     '<span class="heard">Услышал: «' + esc(last.heard) + "»</span>" +
     (last.errs ? '<div style="margin-top:6px">Красные слова не распознались. <b>Нажми на красное слово</b> — услышишь, как правильно.</div>' + tips.join("") : "") + "</div>";
 }
@@ -375,6 +402,7 @@ function render() {
     return '<button class="dot ' + c + (j === k ? " now" : "") + '" data-go="' + j + '" aria-label="' + (j + 1) + '"></button>';
   }).join("") + "</div>";
   h += '<div class="card">' + (it.kind === "word" ? '<div class="word">' + esc(it.en) + "</div>" : '<div class="sent">' + esc(it.en) + "</div>") +
+    (it.ipa ? '<div class="ipa">' + esc(it.ipa) + "</div>" : "") +
     (it.ru ? '<div class="ru">' + esc(it.ru) + "</div>" : "") +
     (it.tip && it.kind === "word" ? (showTip ? '<div class="tip"><b>Как читать:</b> ' + esc(it.tip) + "</div>" : '<button class="tipbtn" id="tipb">💡 Как читать?</button>') : "") +
     controls(it) + resultBox(it) +
