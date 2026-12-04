@@ -453,7 +453,7 @@ function render() {
   h += '<div class="card">' + (it.kind === "word" ? '<div class="word">' + esc(it.en) + "</div>" : '<div class="sent">' + esc(it.en) + "</div>") +
     (it.ipa ? '<div class="ipa">' + esc(it.ipa) + "</div>" : "") +
     (it.ru ? '<div class="ru">' + esc(it.ru) + "</div>" : "") +
-    (it.tip && it.kind === "word" ? (showTip ? '<div class="tip"><b>Как читать:</b> ' + esc(it.tip) + "</div>" : '<button class="tipbtn" id="tipb">💡 Как читать?</button>') : "") +
+    (it.tip && it.kind === "word" ? ('<div class="tip"><b>Как читать:</b> ' + esc(it.tip) + "</div>") : "") +
     controls(it) + resultBox(it) +
     '<div class="nav"><button class="btn" id="prev" ' + (k === 0 ? "disabled" : "") + '>← Назад</button><button class="btn lime" id="nextb">' + (k === L.length - 1 ? "В начало ↺" : "Дальше →") + "</button></div></div>";
   app.innerHTML = h;
