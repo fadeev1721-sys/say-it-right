@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Say It Right — тренажёр произношения</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script>
+/* ===== НАСТРОЙКА: ссылка на Google Таблицу со словами =====
+   Вставь сюда ссылку на свою таблицу (целиком, как копируешь из браузера).
+   Таблица должна быть открыта: «Доступ: все, у кого есть ссылка — читатель». */
+var SHEET_LINK = "https://docs.google.com/spreadsheets/d/1q2BI8-1osts0YPYSxZCDKaDhPh7Ne3ynGyzBiW74PK8/edit";
+</script>
+<style>
+:root{--ink:#1C2026;--teal:#0E9F8E;--tealt:#E2F5F2;--lime:#D9F45B;--grey:#F1F3F4;--grey2:#E1E5E8;--muted:#68717C;--red:#E5484D;--redt:#FDECEC;--green:#1E9E5A;--greent:#E4F6EC}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 "Fira Sans",system-ui,-apple-system,sans-serif;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.top{background:var(--ink);color:#fff;border-bottom:3px solid var(--lime);padding:calc(env(safe-area-inset-top,0px) + 18px) max(16px,env(safe-area-inset-right,0px)) 14px max(16px,env(safe-area-inset-left,0px))}
+.in{max-width:760px;margin:0 auto}
+h1{margin:0;font-weight:900;font-size:clamp(26px,6vw,36px);line-height:1.05}
+h1 span{color:var(--lime)}
+.lead{color:#AEB6C0;margin:6px 0 12px;font-size:15px}
+.secs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.secs::-webkit-scrollbar{display:none}
+.sec{flex:0 0 auto;border:0;border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;background:#2E343C;color:#C9D0D8;white-space:nowrap}
+.sec[aria-pressed=true]{background:var(--lime);color:var(--ink)}
+.sec small{opacity:.7;font-weight:500;margin-left:4px}
+main{padding:18px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
+.warn{background:var(--redt);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:15px}
+.warn b{color:var(--red)}
+.info{background:var(--grey);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px;color:var(--muted)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.bar .count{font-weight:700}
+.bar small{color:var(--muted)}
+.dots{display:flex;gap:3px;flex-wrap:wrap;margin-bottom:14px}
+.dot{width:13px;height:13px;border-radius:3px;background:var(--grey2);border:0;padding:0}
+.dot.ok{background:var(--green)}.dot.bad{background:var(--red)}.dot.now{outline:2px solid var(--ink);outline-offset:1px}
+.card{background:var(--grey);border-radius:16px;padding:20px 18px}
+.word{font-weight:900;font-size:clamp(38px,11vw,60px);line-height:1.05;margin:4px 0 6px;overflow-wrap:anywhere}
+.sent{font-weight:700;font-size:clamp(21px,5vw,27px);line-height:1.4;margin:4px 0 8px}
+.ru{color:var(--muted);font-size:16px;margin-top:2px}
+.tip{margin-top:12px;background:#fff;border-radius:10px;padding:10px 12px;font-size:15px}
+.tip b{color:var(--teal)}
+.btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.btn{border:0;border-radius:12px;padding:14px 10px;font-weight:700;font-size:16px;background:#fff;box-shadow:inset 0 0 0 2px var(--ink);display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px}
+.btn.main{background:var(--ink);color:#fff;box-shadow:none;grid-column:1/-1;font-size:17px;min-height:58px}
+.btn.main.rec{background:var(--red)}
+.btn.lime{background:var(--lime);box-shadow:none}
+.btn:disabled{opacity:.4}
+.res{margin-top:14px;border-radius:12px;padding:14px;font-size:16px}
+.res.ok{background:var(--greent)}.res.bad{background:var(--redt)}.res.inf{background:#fff}
+.res h3{margin:0 0 4px;font-size:19px}
+.res.ok h3{color:var(--green)}.res.bad h3{color:var(--red)}
+.heard{color:var(--muted)}
+.w{display:inline-block;padding:1px 4px;border-radius:5px;margin:1px 0}
+.w.ok{background:var(--greent);color:var(--green)}
+.w.bad{background:var(--red);color:#fff;cursor:pointer}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:14px}
+.nav .btn{flex:1}
+.mini{font-size:13px;color:var(--muted);margin-top:16px}
+audio{width:100%;margin-top:10px}
+@media(max-width:360px){.btns{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="top"><div class="in">
+  <h1>Say It <span>Right</span></h1>
+  <p class="lead">Послушай → скажи → проверь.</p>
+  <div class="secs" id="secs"></div>
+</div></div>
+<main><div class="in" id="app">
+  <div class="warn"><b>Тренажёр не запустился.</b> Похоже, он открыт во встроенном просмотре (Telegram, «Файлы»). Открой ссылку в Safari или Chrome: «⋯» → «Открыть в браузере».</div>
+</div></main>
+
+<script>
+(function () {
+// ---------- built-in content (used if the Google Sheet can't be loaded)
+var BUILTIN = [
+  ["Unit 1 · Family", "aunt", "тётя", "Одно долгое «а»: «аант». Не «аунт»."],
+  ["Unit 1 · Family", "cousin", "двоюродный брат / сестра", "«КАЗн». Не «кузин»."],
+  ["Unit 1 · Family", "niece", "племянница", "«НИИС», долгое и, в конце с."],
+  ["Unit 1 · Family", "nephew", "племянник", "ph читается как ф: «НЕФью»."],
+  ["Unit 1 · Family", "daughter", "дочь", "gh не читается: «ДООта»."],
+  ["Unit 1 · Family", "husband", "муж", "s читается как з: «ХАЗбэнд»."],
+  ["Unit 1 · Sentences", "My aunt lives in London.", "Моя тётя живёт в Лондоне.", ""],
+  ["Unit 1 · Sentences", "My niece is only two years old.", "Моей племяннице всего два года.", ""],
+  ["Unit 1 · Sentences", "Does your nephew live with you?", "Твой племянник живёт с тобой?", ""],
+  ["Слова с подвохом", "walk", "ходить пешком", "l не читается: «уок». Не путай с work."],
+  ["Слова с подвохом", "work", "работать", "Звук «ё»: «уёк». Не «ворк»."],
+  ["Слова с подвохом", "three", "три", "th: язык между зубами. Не «сри» и не «фри»."],
+  ["Слова с подвохом", "Wednesday", "среда", "Первое d не читается: «УЭНЗдэй»."]
+];
+var HOMO = {"aunt": ["aren't", "ant"], "son": ["sun"], "hour": ["our"], "clothes": ["close"], "two": ["to", "too", "2"], "for": ["four", "4"],
+  "i": ["eye"], "their": ["there", "they're"], "doesn't": ["does not"], "don't": ["do not"], "fifteen": ["15"], "seven": ["7"],
+  "three": ["3"], "one": ["1"], "maths": ["math"], "hi": ["hey", "high"], "niece": ["nice"], "wife": ["life"], "grandson": ["grandsons"]};
+
+var KEY = "say-it-right-v2", CACHE = "say-it-right-sheet";
+var S = {sec: null, i: {}, res: {}};
+try { var sv = JSON.parse(localStorage.getItem(KEY)); if (sv && sv.res) S = sv; } catch (e) {}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+var ITEMS = [], SECTIONS = [], source = "";
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+var canSpeak = "speechSynthesis" in window, canRec = !!SR;
+var canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+var listening = false, rec = null, last = null, recBlobUrl = null, mediaRec = null, chunks = [];
+
+function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); }
+function norm(t) { return String(t).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim(); }
+function toks(t) { return norm(t).split(" ").filter(Boolean); }
+function isSentence(en) { return /[.!?]$/.test(en.trim()) || en.trim().split(/\s+/).length >= 4; }
+
+// ---------- data
+function setData(rows, src) {
+  ITEMS = []; SECTIONS = [];
+  rows.forEach(function (r) {
+    var sec = (r[0] || "").trim(), en = (r[1] || "").trim();
+    if (!en || norm(en) === "english" || sec === "Раздел") return;
+    if (!sec) sec = "Без раздела";
+    if (SECTIONS.indexOf(sec) < 0) SECTIONS.push(sec);
+    ITEMS.push({sec: sec, en: en, ru: (r[2] || "").trim(), tip: (r[3] || "").trim(), kind: isSentence(en) ? "sent" : "word"});
+  });
+  source = src;
+  if (SECTIONS.indexOf(S.sec) < 0) S.sec = SECTIONS[0];
+}
+function sheetId(link) { var m = String(link).match(/\/d\/([a-zA-Z0-9_-]{20,})/); return m ? m[1] : (/^[a-zA-Z0-9_-]{20,}$/.test(link) ? link : null); }
+function parseCSV(t) {
+  var rows = [], row = [], f = "", q = false;
+  for (var i = 0; i < t.length; i++) {
+    var ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ",") { row.push(f); f = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && t[i + 1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+    else f += ch;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+function load() {
+  var cached = null;
+  try { cached = JSON.parse(localStorage.getItem(CACHE)); } catch (e) {}
+  if (cached && cached.length) setData(cached, "cache"); else setData(BUILTIN, "builtin");
+  render();
+  var id = sheetId(SHEET_LINK);
+  if (!id || !window.fetch) return;
+  fetch("https://docs.google.com/spreadsheets/d/" + id + "/gviz/tq?tqx=out:csv&t=" + Date.now())
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then(function (t) {
+      if (/^\s*</.test(t)) throw new Error("not csv");
+      var rows = parseCSV(t);
+      setData(rows, "sheet");
+      try { localStorage.setItem(CACHE, JSON.stringify(rows)); } catch (e) {}
+      render();
+    })
+    .catch(function () { if (source === "builtin") source = "builtin-fail"; render(); });
+}
+
+// ---------- voice
+var voice = null;
+function pickVoice() {
+  if (!canSpeak) return;
+  var vs = speechSynthesis.getVoices(), pref = ["en-GB", "en-US", "en-AU", "en"];
+  for (var p = 0; p < pref.length && !voice; p++)
+    for (var k = 0; k < vs.length; k++) if (vs[k].lang && vs[k].lang.replace("_", "-").indexOf(pref[p]) === 0) { voice = vs[k]; break; }
+}
+if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function say(text, slow) {
+  if (!canSpeak) return;
+  speechSynthesis.cancel();
+  var u = new SpeechSynthesisUtterance(text);
+  u.lang = voice ? voice.lang : "en-GB"; if (voice) u.voice = voice;
+  u.rate = slow ? 0.6 : 0.95;
+  speechSynthesis.speak(u);
+}
+
+// ---------- compare
+function same(a, b) { if (a === b) return true; return (HOMO[a] || []).indexOf(b) >= 0 || (HOMO[b] || []).indexOf(a) >= 0; }
+function matchWord(target, heard) {
+  var T = toks(target);
+  for (var a = 0; a < heard.length; a++) {
+    var H = toks(heard[a]);
+    if (T.length === 1) { for (var j = 0; j < H.length; j++) if (same(T[0], H[j])) return true; }
+    else if (align(target, heard[a]).every(Boolean)) return true;
+  }
+  return false;
+}
+function align(target, heardText) {
+  var T = toks(target), Hh = toks(String(heardText).replace(/\bdoes not\b/gi, "doesn't").replace(/\bdo not\b/gi, "don't"));
+  var n = T.length, m = Hh.length, dp = [], i, j;
+  for (i = 0; i <= n; i++) { dp.push([]); for (j = 0; j <= m; j++) dp[i].push(0); }
+  for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--)
+    dp[i][j] = same(T[i], Hh[j]) ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  var ok = [], i2 = 0, j2 = 0;
+  for (i = 0; i < n; i++) ok.push(false);
+  while (i2 < n && j2 < m) {
+    if (same(T[i2], Hh[j2])) { ok[i2] = true; i2++; j2++; }
+    else if (dp[i2 + 1][j2] >= dp[i2][j2 + 1]) i2++; else j2++;
+  }
+  return ok;
+}
+function bestAlign(target, alts) {
+  var best = null;
+  alts.forEach(function (h) { var ok = align(target, h), sc = ok.filter(Boolean).length; if (!best || sc > best.sc) best = {ok: ok, sc: sc, heard: h}; });
+  return best;
+}
+function coloured(target, ok) {
+  return target.split(/\s+/).map(function (w, k) {
+    var g = ok[k];
+    return '<span class="w ' + (g ? "ok" : "bad") + '"' + (g ? "" : ' data-say="' + esc(w.replace(/[^A-Za-z'-]/g, "")) + '"') + ">" + esc(w) + "</span>";
+  }).join(" ");
+}
+function tipFor(word) {
+  var c = norm(word);
+  for (var k = 0; k < ITEMS.length; k++) {
+    var it = ITEMS[k], e = norm(it.en);
+    if (it.kind === "word" && it.tip && (e === c || e === c.replace(/e?s$/, "") || e + "s" === c)) return it;
+  }
+  return null;
+}
+
+// ---------- speech recognition
+function startRec(item) {
+  if (!canRec) return;
+  if (listening && rec) { try { rec.stop(); } catch (e) {} return; }
+  try { speechSynthesis.cancel(); } catch (e) {}
+  rec = new SR();
+  rec.lang = "en-US"; rec.interimResults = false; rec.maxAlternatives = 5; rec.continuous = false;
+  var got = false, me = rec;
+  rec.onresult = function (e) {
+    got = true;
+    var alts = [], r, a;
+    for (r = 0; r < e.results.length; r++) for (a = 0; a < e.results[r].length; a++) alts.push(e.results[r][a].transcript);
+    if (e.results.length > 1) { var j = ""; for (r = 0; r < e.results.length; r++) j += " " + e.results[r][0].transcript; alts.unshift(j); }
+    judge(item, alts);
+  };
+  rec.onerror = function (e) {
+    listening = false;
+    var msg = e.error === "not-allowed" || e.error === "service-not-allowed" ? "Нет доступа к микрофону. Разреши микрофон для этого сайта в настройках браузера."
+      : e.error === "no-speech" ? "Ничего не услышал. Нажми и говори громче, ближе к телефону."
+      : "Не получилось распознать (" + e.error + "). Попробуй ещё раз.";
+    last = {en: item.en, info: msg}; render();
+  };
+  rec.onend = function () { listening = false; if (!got && !last) last = {en: item.en, info: "Ничего не услышал. Нажми и скажи ещё раз."}; render(); };
+  last = null; listening = true; render();
+  try { rec.start(); } catch (e) { listening = false; render(); return; }
+  setTimeout(function () { if (listening && rec === me) { try { me.stop(); } catch (e) {} } }, item.kind === "word" ? 6000 : 15000);
+}
+function judge(item, alts) {
+  if (item.kind === "word") {
+    var ok = matchWord(item.en, alts);
+    last = {en: item.en, ok: ok, heard: alts[0] || ""};
+    S.res[item.en] = ok ? 0 : 1;
+  } else {
+    var b = bestAlign(item.en, alts), errs = b.ok.filter(function (x) { return !x; }).length;
+    last = {en: item.en, ok: errs === 0, align: b.ok, errs: errs, heard: b.heard};
+    S.res[item.en] = errs;
+  }
+  save(); render();
+}
+function toggleRecord() {
+  if (mediaRec && mediaRec.state === "recording") { mediaRec.stop(); return; }
+  navigator.mediaDevices.getUserMedia({audio: true}).then(function (stream) {
+    chunks = []; mediaRec = new MediaRecorder(stream);
+    mediaRec.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
+    mediaRec.onstop = function () {
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      if (recBlobUrl) URL.revokeObjectURL(recBlobUrl);
+      recBlobUrl = URL.createObjectURL(new Blob(chunks, {type: mediaRec.mimeType || "audio/mp4"}));
+      render();
+    };
+    mediaRec.start(); render();
+  }).catch(function () { last = {en: cur().en, info: "Нет доступа к микрофону."}; render(); });
+}
+
+// ---------- render
+function list() { return ITEMS.filter(function (x) { return x.sec === S.sec; }); }
+function idx() { var n = list().length; var k = S.i[S.sec] || 0; return Math.min(k, Math.max(0, n - 1)); }
+function cur() { return list()[idx()]; }
+function renderSecs() {
+  var el = document.getElementById("secs");
+  el.innerHTML = SECTIONS.map(function (s) {
+    var L = ITEMS.filter(function (x) { return x.sec === s; }), ok = L.filter(function (x) { return S.res[x.en] === 0; }).length;
+    return '<button class="sec" data-sec="' + esc(s) + '" aria-pressed="' + (s === S.sec) + '">' + esc(s) + "<small>" + ok + "/" + L.length + "</small></button>";
+  }).join("");
+}
+function controls(it) {
+  var h = '<div class="btns">';
+  h += '<button class="btn" data-say="' + esc(it.en) + '" ' + (canSpeak ? "" : "disabled") + ">🔊 Послушать</button>";
+  h += '<button class="btn" data-slow="' + esc(it.en) + '" ' + (canSpeak ? "" : "disabled") + ">🐢 Медленно</button>";
+  if (canRec) h += '<button class="btn main ' + (listening ? "rec" : "") + '" id="rec">' + (listening ? "● Слушаю… нажми, чтобы закончить" : "🎤 Скажи сам — проверю") + "</button>";
+  else if (canRecord) h += '<button class="btn main ' + (mediaRec && mediaRec.state === "recording" ? "rec" : "") + '" id="selfrec">' +
+    (mediaRec && mediaRec.state === "recording" ? "● Запись… нажми, чтобы остановить" : "🎙 Запиши себя и сравни") + "</button>";
+  h += "</div>";
+  if (!canRec && recBlobUrl) h += '<audio controls src="' + recBlobUrl + '"></audio><p class="mini">Послушай себя, потом нажми «Послушать» и сравни.</p>';
+  return h;
+}
+function resultBox(it) {
+  if (!last || last.en !== it.en) return "";
+  if (last.info) return '<div class="res inf">' + esc(last.info) + "</div>";
+  if (it.kind === "word") {
+    return last.ok
+      ? '<div class="res ok"><h3>Отлично! ✓</h3><span class="heard">Услышал: «' + esc(last.heard) + "»</span></div>"
+      : '<div class="res bad"><h3>Пока не то</h3><span class="heard">Услышал: «' + esc(last.heard || "—") + "»</span>" +
+        (it.tip ? '<div style="margin-top:8px"><b>Как правильно:</b> ' + esc(it.tip) + "</div>" : "") +
+        '<div class="nav"><button class="btn" data-say="' + esc(it.en) + '">🔊 Послушать ещё раз</button></div></div>';
+  }
+  var tips = [];
+  it.en.split(/\s+/).forEach(function (w, k) { if (!last.align[k] && tips.length < 3) { var t = tipFor(w); if (t) tips.push("<div class='tip'><b>" + esc(t.en) + "</b> — " + esc(t.tip) + "</div>"); } });
+  return '<div class="res ' + (last.errs === 0 ? "ok" : "bad") + '"><h3>' + (last.errs === 0 ? "Всё понятно! ✓" : "Ошибок: " + last.errs) + "</h3>" +
+    '<div class="sent" style="font-size:20px;margin:6px 0">' + coloured(it.en, last.align) + "</div>" +
+    '<span class="heard">Услышал: «' + esc(last.heard) + "»</span>" +
+    (last.errs ? '<div style="margin-top:6px">Красные слова не распознались. <b>Нажми на красное слово</b> — услышишь, как правильно.</div>' + tips.join("") : "") + "</div>";
+}
+function render() {
+  renderSecs();
+  var app = document.getElementById("app"), h = "";
+  if (!canRec) h += '<div class="warn"><b>Проверка голосом здесь недоступна.</b> Она работает в Chrome (компьютер, Android) и в Safari на iPhone. ' +
+    "Если ты в Telegram — нажми «⋯» → «Открыть в Safari / браузере»." + (canRecord ? " А пока можно записать себя и сравнить." : "") + "</div>";
+  if (source === "builtin-fail") h += '<div class="info">Не удалось загрузить слова из таблицы — показываю встроенные. Проверь интернет или доступ к таблице по ссылке.</div>';
+  var L = list();
+  if (!L.length) { app.innerHTML = h + '<div class="card">В этом разделе пока нет слов.</div>'; return; }
+  var k = idx(), it = L[k];
+  var ok = L.filter(function (x) { return S.res[x.en] === 0; }).length;
+  h += '<div class="bar"><span class="count">' + (it.kind === "word" ? "Слово" : "Фраза") + " " + (k + 1) + " из " + L.length + "</span><small>правильно: " + ok + " из " + L.length + "</small></div>";
+  h += '<div class="dots">' + L.map(function (x, j) {
+    var r = S.res[x.en], c = r === undefined ? "" : r === 0 ? "ok" : "bad";
+    return '<button class="dot ' + c + (j === k ? " now" : "") + '" data-go="' + j + '" aria-label="' + (j + 1) + '"></button>';
+  }).join("") + "</div>";
+  h += '<div class="card">' + (it.kind === "word" ? '<div class="word">' + esc(it.en) + "</div>" : '<div class="sent">' + esc(it.en) + "</div>") +
+    (it.ru ? '<div class="ru">' + esc(it.ru) + "</div>" : "") +
+    (it.tip && it.kind === "word" ? '<div class="tip"><b>Как читать:</b> ' + esc(it.tip) + "</div>" : "") +
+    controls(it) + resultBox(it) +
+    '<div class="nav"><button class="btn" id="prev" ' + (k === 0 ? "disabled" : "") + '>← Назад</button><button class="btn lime" id="nextb">' + (k === L.length - 1 ? "В начало ↺" : "Дальше →") + "</button></div></div>";
+  h += '<p class="mini">Телефон распознаёт речь и сравнивает с правильным текстом. Если слово распозналось — тебя поймут. ' +
+    "Иногда он ошибается на отдельных словах — тогда просто скажи ещё раз.</p>";
+  app.innerHTML = h;
+}
+function go(k) { S.i[S.sec] = k; last = null; recBlobUrl = null; save(); render(); }
+
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("button, .w.bad"); if (!b) return;
+  if (b.hasAttribute("data-sec")) { S.sec = b.getAttribute("data-sec"); last = null; recBlobUrl = null; save(); render(); window.scrollTo(0, 0); return; }
+  if (b.hasAttribute("data-say")) { say(b.getAttribute("data-say"), false); return; }
+  if (b.hasAttribute("data-slow")) { say(b.getAttribute("data-slow"), true); return; }
+  if (b.hasAttribute("data-go")) { go(+b.getAttribute("data-go")); return; }
+  if (b.id === "rec") { startRec(cur()); return; }
+  if (b.id === "selfrec") { toggleRecord(); return; }
+  if (b.id === "prev") { go(Math.max(0, idx() - 1)); return; }
+  if (b.id === "nextb") { go((idx() + 1) % list().length); return; }
+});
+load();
+})();
+</script>
+</body>
+</html>
