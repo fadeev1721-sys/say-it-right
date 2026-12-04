@@ -22,6 +22,10 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 h1{margin:0;font-weight:900;font-size:clamp(26px,6vw,36px);line-height:1.05}
 h1 span{color:var(--lime)}
 .lead{color:#AEB6C0;margin:6px 0 12px;font-size:15px}
+.units{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.unit{border:2px solid #3A414A;background:transparent;color:#C9D0D8;border-radius:10px;padding:6px 12px;font-weight:700;font-size:14px;white-space:nowrap}
+.unit[aria-pressed=true]{background:#fff;border-color:#fff;color:var(--ink)}
+.unit small{opacity:.6;font-weight:500;margin-left:5px}
 .secs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
 .secs::-webkit-scrollbar{display:none}
 .sec{flex:0 0 auto;border:0;border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;background:#2E343C;color:#C9D0D8;white-space:nowrap}
@@ -43,6 +47,8 @@ main{padding:18px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(saf
 .ru{color:var(--muted);font-size:16px;margin-top:2px}
 .tip{margin-top:12px;background:#fff;border-radius:10px;padding:10px 12px;font-size:15px}
 .tip b{color:var(--teal)}
+.tipbtn{margin-top:10px;border:0;background:transparent;color:var(--teal);font-weight:700;font-size:15px;padding:4px 0}
+.got{font-weight:900;font-size:22px;margin-top:2px}
 .btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
 .btn{border:0;border-radius:12px;padding:14px 10px;font-weight:700;font-size:16px;background:#fff;box-shadow:inset 0 0 0 2px var(--ink);display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px}
 .btn.main{background:var(--ink);color:#fff;box-shadow:none;grid-column:1/-1;font-size:17px;min-height:58px}
@@ -68,6 +74,7 @@ audio{width:100%;margin-top:10px}
 <div class="top"><div class="in">
   <h1>Say It <span>Right</span></h1>
   <p class="lead">Послушай → скажи → проверь.</p>
+  <div class="units" id="units"></div>
   <div class="secs" id="secs"></div>
 </div></div>
 <main><div class="in" id="app">
@@ -78,30 +85,27 @@ audio{width:100%;margin-top:10px}
 (function () {
 // ---------- built-in content (used if the Google Sheet can't be loaded)
 var BUILTIN = [
-  ["Unit 1 · Family", "aunt", "тётя", "Одно долгое «а»: «аант». Не «аунт»."],
-  ["Unit 1 · Family", "cousin", "двоюродный брат / сестра", "«КАЗн». Не «кузин»."],
-  ["Unit 1 · Family", "niece", "племянница", "«НИИС», долгое и, в конце с."],
-  ["Unit 1 · Family", "nephew", "племянник", "ph читается как ф: «НЕФью»."],
-  ["Unit 1 · Family", "daughter", "дочь", "gh не читается: «ДООта»."],
-  ["Unit 1 · Family", "husband", "муж", "s читается как з: «ХАЗбэнд»."],
-  ["Unit 1 · Sentences", "My aunt lives in London.", "Моя тётя живёт в Лондоне.", ""],
-  ["Unit 1 · Sentences", "My niece is only two years old.", "Моей племяннице всего два года.", ""],
-  ["Unit 1 · Sentences", "Does your nephew live with you?", "Твой племянник живёт с тобой?", ""],
-  ["Слова с подвохом", "walk", "ходить пешком", "l не читается: «уок». Не путай с work."],
-  ["Слова с подвохом", "work", "работать", "Звук «ё»: «уёк». Не «ворк»."],
-  ["Слова с подвохом", "three", "три", "th: язык между зубами. Не «сри» и не «фри»."],
-  ["Слова с подвохом", "Wednesday", "среда", "Первое d не читается: «УЭНЗдэй»."]
+  ["Юнит", "Раздел", "English", "Перевод", "Подсказка"],
+  ["Unit 1", "Family", "aunt", "тётя", "Одно долгое «а»: «аант». Не «аунт»."],
+  ["Unit 1", "Family", "cousin", "двоюродный брат / сестра", "«КАЗн». Не «кузин»."],
+  ["Unit 1", "Family", "only child", "единственный ребёнок", "«ОУНли ЧАЙЛД»."],
+  ["Unit 1", "Sentences", "My aunt lives in London.", "Моя тётя живёт в Лондоне.", ""],
+  ["Unit 1", "Sentences", "Does your nephew live with you?", "Твой племянник живёт с тобой?", ""],
+  ["Unit 2", "Crimes", "robbery", "ограбление", "«РОбэри»."],
+  ["Unit 2", "Crimes", "theft", "кража", "th: язык между зубами — «θэфт»."],
+  ["Unit 2", "Sentences", "A burglar broke into our house.", "Взломщик забрался в наш дом.", ""]
 ];
 var HOMO = {"aunt": ["aren't", "ant"], "son": ["sun"], "hour": ["our"], "clothes": ["close"], "two": ["to", "too", "2"], "for": ["four", "4"],
   "i": ["eye"], "their": ["there", "they're"], "doesn't": ["does not"], "don't": ["do not"], "fifteen": ["15"], "seven": ["7"],
   "three": ["3"], "one": ["1"], "maths": ["math"], "hi": ["hey", "high"], "niece": ["nice"], "wife": ["life"], "grandson": ["grandsons"]};
 
 var KEY = "say-it-right-v2", CACHE = "say-it-right-sheet";
-var S = {sec: null, i: {}, res: {}};
+var S = {unit: null, sec: null, i: {}, res: {}};
 try { var sv = JSON.parse(localStorage.getItem(KEY)); if (sv && sv.res) S = sv; } catch (e) {}
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
-var ITEMS = [], SECTIONS = [], source = "";
+var ITEMS = [], UNITS = [], source = "", showTip = false;
+var isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 var canSpeak = "speechSynthesis" in window, canRec = !!SR;
 var canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
@@ -114,17 +118,32 @@ function isSentence(en) { return /[.!?]$/.test(en.trim()) || en.trim().split(/\s
 
 // ---------- data
 function setData(rows, src) {
-  ITEMS = []; SECTIONS = [];
-  rows.forEach(function (r) {
-    var sec = (r[0] || "").trim(), en = (r[1] || "").trim();
-    if (!en || norm(en) === "english" || sec === "Раздел") return;
-    if (!sec) sec = "Без раздела";
-    if (SECTIONS.indexOf(sec) < 0) SECTIONS.push(sec);
-    ITEMS.push({sec: sec, en: en, ru: (r[2] || "").trim(), tip: (r[3] || "").trim(), kind: isSentence(en) ? "sent" : "word"});
+  ITEMS = []; UNITS = [];
+  var h = rows[0] || [];
+  // New table: Юнит | Раздел | English | Перевод | Подсказка. Old table (4 columns): Раздел | English | ...
+  var five = /юнит|unit/i.test(String(h[0] || "")) && /раздел|section/i.test(String(h[1] || ""));
+  var lastU = "", lastS = "";
+  rows.forEach(function (r, n) {
+    var u, sec, en, ru, tip;
+    if (five) { if (n === 0) return; u = (r[0] || "").trim(); sec = (r[1] || "").trim(); en = (r[2] || "").trim(); ru = r[3]; tip = r[4]; }
+    else {
+      sec = (r[0] || "").trim(); en = (r[1] || "").trim(); ru = r[2]; tip = r[3];
+      if (sec === "Раздел" || norm(en) === "english") return;
+      var m = sec.match(/^(unit\s*\d+)\s*[·:|–—-]\s*(.+)$/i);
+      if (m) { u = m[1]; sec = m[2]; } else u = "";
+    }
+    if (!en) return;
+    u = u || lastU || "Unit 1"; sec = sec || lastS || "Без раздела";   // empty cell = same as the row above
+    lastU = u; lastS = sec;
+    if (UNITS.indexOf(u) < 0) UNITS.push(u);
+    ITEMS.push({unit: u, sec: sec, en: en, ru: String(ru || "").trim(), tip: String(tip || "").trim(), kind: isSentence(en) ? "sent" : "word"});
   });
   source = src;
-  if (SECTIONS.indexOf(S.sec) < 0) S.sec = SECTIONS[0];
+  if (UNITS.indexOf(S.unit) < 0) S.unit = UNITS[0];
+  fixSec();
 }
+function secsOf(u) { var a = []; ITEMS.forEach(function (x) { if (x.unit === u && a.indexOf(x.sec) < 0) a.push(x.sec); }); return a; }
+function fixSec() { var L = secsOf(S.unit); if (L.indexOf(S.sec) < 0) S.sec = L[0]; }
 function sheetId(link) { var m = String(link).match(/\/d\/([a-zA-Z0-9_-]{20,})/); return m ? m[1] : (/^[a-zA-Z0-9_-]{20,}$/.test(link) ? link : null); }
 function parseCSV(t) {
   var rows = [], row = [], f = "", q = false;
@@ -182,7 +201,7 @@ function matchWord(target, heard) {
   var T = toks(target);
   for (var a = 0; a < heard.length; a++) {
     var H = toks(heard[a]);
-    if (T.length === 1) { for (var j = 0; j < H.length; j++) if (same(T[0], H[j]) || H[j] === T[0] + "s" || H[j] + "s" === T[0]) return true; }
+    if (T.length === 1) { for (var j = 0; j < H.length; j++) if (same(T[0], H[j])) return true; }
     else if (align(target, heard[a]).every(Boolean)) return true;
   }
   return false;
@@ -212,6 +231,18 @@ function coloured(target, ok) {
     return '<span class="w ' + (g ? "ok" : "bad") + '"' + (g ? "" : ' data-say="' + esc(w.replace(/[^A-Za-z'-]/g, "")) + '"') + ">" + esc(w) + "</span>";
   }).join(" ");
 }
+function lev(a, b) {
+  var d = [], i, j; for (j = 0; j <= b.length; j++) d.push(j);
+  for (i = 1; i <= a.length; i++) { var p = d[0]; d[0] = i;
+    for (j = 1; j <= b.length; j++) { var t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t; } }
+  return d[b.length];
+}
+// of everything the phone guessed, show the guess closest to the target (not the random first one)
+function closest(target, alts) {
+  var T = norm(target), best = "", bd = 1e9;
+  alts.forEach(function (h) { var n = norm(h); if (!n) return; var dd = lev(T, n); if (dd < bd) { bd = dd; best = h; } });
+  return best || alts[0] || "";
+}
 function tipFor(word) {
   var c = norm(word);
   for (var k = 0; k < ITEMS.length; k++) {
@@ -233,7 +264,7 @@ function startRec(item) {
   var buf = [], me = rec, silence = null, done = false;
   function finish() { if (done) return; done = true; clearTimeout(silence); listening = false;
     if (buf.length && buf[0]) judge(item, buf);
-    else { if (!last) last = {en: item.en, info: "Ничего не услышал. Нажми, дождись «Слушаю…» и сразу говори — громко и близко к телефону."}; render(); } }
+    else { if (!last) last = {en: item.en, info: "Ничего не услышал. Нажми, дождись «Слушаю…» и сразу говори — чётко и ближе к микрофону."}; render(); } }
   rec.onresult = function (e) {
     var all = "", r, a, lastAlts = [];
     for (r = 0; r < e.results.length; r++) all += " " + e.results[r][0].transcript;
@@ -245,7 +276,8 @@ function startRec(item) {
   };
   rec.onerror = function (e) {
     if (e.error === "no-speech" || e.error === "aborted") return;   // onend will handle it
-    var msg = e.error === "not-allowed" || e.error === "service-not-allowed" ? "Нет доступа к микрофону. Разреши микрофон для этого сайта: Настройки → Safari → Микрофон."
+    var msg = e.error === "not-allowed" || e.error === "service-not-allowed" ? (isIOS ? "Нет доступа к микрофону. Разреши микрофон для этого сайта: Настройки → Safari → Микрофон."
+      : "Нет доступа к микрофону. Нажми на значок слева от адреса сайта и разреши микрофон, потом обнови страницу.")
       : "Не получилось распознать (" + e.error + "). Попробуй ещё раз.";
     last = {en: item.en, info: msg};
   };
@@ -257,7 +289,7 @@ function startRec(item) {
 function judge(item, alts) {
   if (item.kind === "word") {
     var ok = matchWord(item.en, alts);
-    last = {en: item.en, ok: ok, heard: alts[0] || ""};
+    last = {en: item.en, ok: ok, heard: closest(item.en, alts)};
     S.res[item.en] = ok ? 0 : 1;
   } else {
     var b = bestAlign(item.en, alts), errs = b.ok.filter(function (x) { return !x; }).length;
@@ -282,14 +314,21 @@ function toggleRecord() {
 }
 
 // ---------- render
-function list() { return ITEMS.filter(function (x) { return x.sec === S.sec; }); }
-function idx() { var n = list().length; var k = S.i[S.sec] || 0; return Math.min(k, Math.max(0, n - 1)); }
+function list() { return ITEMS.filter(function (x) { return x.unit === S.unit && x.sec === S.sec; }); }
+function ikey() { return S.unit + "|" + S.sec; }
+function idx() { var n = list().length; var k = S.i[ikey()] || 0; return Math.min(k, Math.max(0, n - 1)); }
 function cur() { return list()[idx()]; }
+function okCount(L) { return L.filter(function (x) { return S.res[x.en] === 0; }).length; }
 function renderSecs() {
+  var ue = document.getElementById("units");
+  ue.innerHTML = UNITS.length > 1 ? UNITS.map(function (u) {
+    var L = ITEMS.filter(function (x) { return x.unit === u; });
+    return '<button class="unit" data-unit="' + esc(u) + '" aria-pressed="' + (u === S.unit) + '">' + esc(u) + "<small>" + okCount(L) + "/" + L.length + "</small></button>";
+  }).join("") : "";
   var el = document.getElementById("secs");
-  el.innerHTML = SECTIONS.map(function (s) {
-    var L = ITEMS.filter(function (x) { return x.sec === s; }), ok = L.filter(function (x) { return S.res[x.en] === 0; }).length;
-    return '<button class="sec" data-sec="' + esc(s) + '" aria-pressed="' + (s === S.sec) + '">' + esc(s) + "<small>" + ok + "/" + L.length + "</small></button>";
+  el.innerHTML = secsOf(S.unit).map(function (s) {
+    var L = ITEMS.filter(function (x) { return x.unit === S.unit && x.sec === s; });
+    return '<button class="sec" data-sec="' + esc(s) + '" aria-pressed="' + (s === S.sec) + '">' + esc(s) + "<small>" + okCount(L) + "/" + L.length + "</small></button>";
   }).join("");
 }
 function controls(it) {
@@ -308,14 +347,14 @@ function resultBox(it) {
   if (last.info) return '<div class="res inf">' + esc(last.info) + "</div>";
   if (it.kind === "word") {
     return last.ok
-      ? '<div class="res ok"><h3>Отлично! ✓</h3><span class="heard">Услышал: «' + esc(last.heard) + "»</span></div>"
-      : '<div class="res bad"><h3>Пока не то</h3><span class="heard">Услышал: «' + esc(last.heard || "—") + "»</span>" +
+      ? '<div class="res ok"><h3>✓ Услышал правильно</h3><div class="got">' + esc(it.en) + "</div></div>"
+      : '<div class="res bad"><h3>✗ Пока не то</h3><span class="heard">Услышал: «' + esc(last.heard || "—") + "»</span>" +
         (it.tip ? '<div style="margin-top:8px"><b>Как правильно:</b> ' + esc(it.tip) + "</div>" : "") +
         '<div class="nav"><button class="btn" data-say="' + esc(it.en) + '">🔊 Послушать ещё раз</button></div></div>';
   }
   var tips = [];
   it.en.split(/\s+/).forEach(function (w, k) { if (!last.align[k] && tips.length < 3) { var t = tipFor(w); if (t) tips.push("<div class='tip'><b>" + esc(t.en) + "</b> — " + esc(t.tip) + "</div>"); } });
-  return '<div class="res ' + (last.errs === 0 ? "ok" : "bad") + '"><h3>' + (last.errs === 0 ? "Всё понятно! ✓" : "Ошибок: " + last.errs) + "</h3>" +
+  return '<div class="res ' + (last.errs === 0 ? "ok" : "bad") + '"><h3>' + (last.errs === 0 ? "✓ Услышал правильно" : "✗ Не распознал слов: " + last.errs) + "</h3>" +
     '<div class="sent" style="font-size:20px;margin:6px 0">' + coloured(it.en, last.align) + "</div>" +
     '<span class="heard">Услышал: «' + esc(last.heard) + "»</span>" +
     (last.errs ? '<div style="margin-top:6px">Красные слова не распознались. <b>Нажми на красное слово</b> — услышишь, как правильно.</div>' + tips.join("") : "") + "</div>";
@@ -337,18 +376,18 @@ function render() {
   }).join("") + "</div>";
   h += '<div class="card">' + (it.kind === "word" ? '<div class="word">' + esc(it.en) + "</div>" : '<div class="sent">' + esc(it.en) + "</div>") +
     (it.ru ? '<div class="ru">' + esc(it.ru) + "</div>" : "") +
-    (it.tip && it.kind === "word" ? '<div class="tip"><b>Как читать:</b> ' + esc(it.tip) + "</div>" : "") +
+    (it.tip && it.kind === "word" ? (showTip ? '<div class="tip"><b>Как читать:</b> ' + esc(it.tip) + "</div>" : '<button class="tipbtn" id="tipb">💡 Как читать?</button>') : "") +
     controls(it) + resultBox(it) +
     '<div class="nav"><button class="btn" id="prev" ' + (k === 0 ? "disabled" : "") + '>← Назад</button><button class="btn lime" id="nextb">' + (k === L.length - 1 ? "В начало ↺" : "Дальше →") + "</button></div></div>";
-  h += '<p class="mini">Телефон распознаёт речь и сравнивает с правильным текстом. Если слово распозналось — тебя поймут. ' +
-    "Иногда он ошибается на отдельных словах — тогда просто скажи ещё раз.</p>";
   app.innerHTML = h;
 }
-function go(k) { S.i[S.sec] = k; last = null; recBlobUrl = null; save(); render(); }
+function go(k) { S.i[ikey()] = k; last = null; recBlobUrl = null; showTip = false; save(); render(); }
 
 document.addEventListener("click", function (e) {
   var b = e.target.closest("button, .w.bad"); if (!b) return;
-  if (b.hasAttribute("data-sec")) { S.sec = b.getAttribute("data-sec"); last = null; recBlobUrl = null; save(); render(); window.scrollTo(0, 0); return; }
+  if (b.hasAttribute("data-unit")) { S.unit = b.getAttribute("data-unit"); fixSec(); last = null; recBlobUrl = null; showTip = false; save(); render(); window.scrollTo(0, 0); return; }
+  if (b.hasAttribute("data-sec")) { S.sec = b.getAttribute("data-sec"); last = null; recBlobUrl = null; showTip = false; save(); render(); window.scrollTo(0, 0); return; }
+  if (b.id === "tipb") { showTip = true; render(); return; }
   if (b.hasAttribute("data-say")) { say(b.getAttribute("data-say"), false); return; }
   if (b.hasAttribute("data-slow")) { say(b.getAttribute("data-slow"), true); return; }
   if (b.hasAttribute("data-go")) { go(+b.getAttribute("data-go")); return; }
@@ -356,6 +395,13 @@ document.addEventListener("click", function (e) {
   if (b.id === "selfrec") { toggleRecord(); return; }
   if (b.id === "prev") { go(Math.max(0, idx() - 1)); return; }
   if (b.id === "nextb") { go((idx() + 1) % list().length); return; }
+});
+// computer: Space = say it, ← → = previous / next
+document.addEventListener("keydown", function (e) {
+  if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (e.code === "Space" && canRec) { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); startRec(cur()); }
+  else if (e.key === "ArrowRight") go((idx() + 1) % list().length);
+  else if (e.key === "ArrowLeft") go(Math.max(0, idx() - 1));
 });
 load();
 })();
