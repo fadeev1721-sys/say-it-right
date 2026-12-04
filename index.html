@@ -182,7 +182,7 @@ function matchWord(target, heard) {
   var T = toks(target);
   for (var a = 0; a < heard.length; a++) {
     var H = toks(heard[a]);
-    if (T.length === 1) { for (var j = 0; j < H.length; j++) if (same(T[0], H[j])) return true; }
+    if (T.length === 1) { for (var j = 0; j < H.length; j++) if (same(T[0], H[j]) || H[j] === T[0] + "s" || H[j] + "s" === T[0]) return true; }
     else if (align(target, heard[a]).every(Boolean)) return true;
   }
   return false;
@@ -227,26 +227,32 @@ function startRec(item) {
   if (listening && rec) { try { rec.stop(); } catch (e) {} return; }
   try { speechSynthesis.cancel(); } catch (e) {}
   rec = new SR();
-  rec.lang = "en-US"; rec.interimResults = false; rec.maxAlternatives = 5; rec.continuous = false;
-  var got = false, me = rec;
+  // iPhone Safari often returns nothing for short words with interimResults=false,
+  // so we listen continuously, keep the latest guess, and stop ourselves after a short pause.
+  rec.lang = "en-US"; rec.interimResults = true; rec.maxAlternatives = 5; rec.continuous = true;
+  var buf = [], me = rec, silence = null, done = false;
+  function finish() { if (done) return; done = true; clearTimeout(silence); listening = false;
+    if (buf.length && buf[0]) judge(item, buf);
+    else { if (!last) last = {en: item.en, info: "Ничего не услышал. Нажми, дождись «Слушаю…» и сразу говори — громко и близко к телефону."}; render(); } }
   rec.onresult = function (e) {
-    got = true;
-    var alts = [], r, a;
-    for (r = 0; r < e.results.length; r++) for (a = 0; a < e.results[r].length; a++) alts.push(e.results[r][a].transcript);
-    if (e.results.length > 1) { var j = ""; for (r = 0; r < e.results.length; r++) j += " " + e.results[r][0].transcript; alts.unshift(j); }
-    judge(item, alts);
+    var all = "", r, a, lastAlts = [];
+    for (r = 0; r < e.results.length; r++) all += " " + e.results[r][0].transcript;
+    var L = e.results[e.results.length - 1];
+    for (a = 0; a < L.length; a++) lastAlts.push(L[a].transcript);
+    buf = [all.trim()].concat(lastAlts);
+    clearTimeout(silence);
+    silence = setTimeout(function () { try { me.stop(); } catch (x) {} }, item.kind === "word" ? 1000 : 1700);
   };
   rec.onerror = function (e) {
-    listening = false;
-    var msg = e.error === "not-allowed" || e.error === "service-not-allowed" ? "Нет доступа к микрофону. Разреши микрофон для этого сайта в настройках браузера."
-      : e.error === "no-speech" ? "Ничего не услышал. Нажми и говори громче, ближе к телефону."
+    if (e.error === "no-speech" || e.error === "aborted") return;   // onend will handle it
+    var msg = e.error === "not-allowed" || e.error === "service-not-allowed" ? "Нет доступа к микрофону. Разреши микрофон для этого сайта: Настройки → Safari → Микрофон."
       : "Не получилось распознать (" + e.error + "). Попробуй ещё раз.";
-    last = {en: item.en, info: msg}; render();
+    last = {en: item.en, info: msg};
   };
-  rec.onend = function () { listening = false; if (!got && !last) last = {en: item.en, info: "Ничего не услышал. Нажми и скажи ещё раз."}; render(); };
+  rec.onend = finish;
   last = null; listening = true; render();
   try { rec.start(); } catch (e) { listening = false; render(); return; }
-  setTimeout(function () { if (listening && rec === me) { try { me.stop(); } catch (e) {} } }, item.kind === "word" ? 6000 : 15000);
+  setTimeout(function () { if (!done) { try { me.stop(); } catch (x) {} setTimeout(finish, 800); } }, item.kind === "word" ? 7000 : 16000);
 }
 function judge(item, alts) {
   if (item.kind === "word") {
