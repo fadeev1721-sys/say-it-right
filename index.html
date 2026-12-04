@@ -11,6 +11,9 @@
    Вставь сюда ссылку на свою таблицу (целиком, как копируешь из браузера).
    Таблица должна быть открыта: «Доступ: все, у кого есть ссылка — читатель». */
 var SHEET_LINK = "https://docs.google.com/spreadsheets/d/198LmaX6gP_bMmG25HaNMvi5sSDhyFmQ9eTpP8FFaEhc/edit";
+/* ===== НАСТРОЙКА: ссылка на скрипт прогресса (Apps Script → Развернуть → URL веб-приложения).
+   Пусто — прогресс хранится только в этом браузере. */
+var PROGRESS_URL = "https://script.google.com/macros/s/AKfycbzH22VG7TMTDsd4p7O5_1heQP7TBwG9oAYITOmLrbQvXoPhtM9I8IPHJRxLC7PuvlDF/exec";
 </script>
 <style>
 :root{--ink:#1C2026;--teal:#0E9F8E;--tealt:#E2F5F2;--lime:#D9F45B;--grey:#F1F3F4;--grey2:#E1E5E8;--muted:#68717C;--red:#E5484D;--redt:#FDECEC;--green:#1E9E5A;--greent:#E4F6EC}
@@ -22,6 +25,11 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 h1{margin:0;font-weight:900;font-size:clamp(26px,6vw,36px);line-height:1.05}
 h1 span{color:var(--lime)}
 .lead{color:#AEB6C0;margin:6px 0 12px;font-size:15px}
+.who{color:#AEB6C0;font-size:14px;margin:-6px 0 12px}
+.who b{color:#fff}
+.who button{border:0;background:transparent;color:var(--lime);font-weight:700;font-size:14px;padding:0 0 0 6px}
+.namebox .btn{width:100%}
+.namebox input{width:100%;font:inherit;font-size:20px;padding:12px 14px;border-radius:12px;border:2px solid var(--ink);margin:10px 0 12px}
 .units{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .unit{border:2px solid #3A414A;background:transparent;color:#C9D0D8;border-radius:10px;padding:6px 12px;font-weight:700;font-size:14px;white-space:nowrap}
 .unit[aria-pressed=true]{background:#fff;border-color:#fff;color:var(--ink)}
@@ -79,6 +87,7 @@ audio{width:100%;margin-top:10px}
 <div class="top"><div class="in">
   <h1>Say It <span>Right</span></h1>
   <p class="lead">Послушай → скажи → проверь.</p>
+  <div class="who" id="who"></div>
   <div class="units" id="units"></div>
   <div class="secs" id="secs"></div>
 </div></div>
@@ -105,8 +114,39 @@ var HOMO = {"aunt": ["aren't", "ant"], "son": ["sun"], "hour": ["our"], "clothes
   "three": ["3"], "one": ["1"], "maths": ["math"], "hi": ["hey", "high"], "niece": ["nice"], "wife": ["life"], "grandson": ["grandsons"]};
 
 var KEY = "say-it-right-v2", CACHE = "say-it-right-sheet";
-var S = {unit: null, sec: null, i: {}, res: {}};
+var S = {unit: null, sec: null, i: {}, res: {}, name: ""};
 try { var sv = JSON.parse(localStorage.getItem(KEY)); if (sv && sv.res) S = sv; } catch (e) {}
+// ---------- shared progress (Google Sheet via Apps Script)
+var QKEY = "say-it-right-queue", Q = [];
+try { Q = JSON.parse(localStorage.getItem(QKEY)) || []; } catch (e) {}
+function saveQ() { try { localStorage.setItem(QKEY, JSON.stringify(Q)); } catch (e) {} }
+function syncOn() { return !!(PROGRESS_URL && S.name); }
+function pushResult(item, errs, heard) {
+  if (!syncOn()) return;
+  Q.push({t: Date.now(), name: S.name, unit: item.unit, sec: item.sec, en: item.en, errs: errs, heard: heard});
+  saveQ(); flush();
+}
+var flushing = false;
+function flush() {
+  if (!syncOn() || !Q.length || flushing || !window.fetch) return;
+  flushing = true; var batch = Q.slice();
+  fetch(PROGRESS_URL, {method: "POST", mode: "no-cors", headers: {"Content-Type": "text/plain;charset=utf-8"}, body: JSON.stringify(batch)})
+    .then(function () { Q = Q.slice(batch.length); saveQ(); })
+    .catch(function () {})            // no internet — will retry next time
+    .then(function () { flushing = false; });
+}
+function pull() {
+  if (!syncOn() || !window.fetch) return;
+  fetch(PROGRESS_URL + "?name=" + encodeURIComponent(S.name) + "&t=" + Date.now())
+    .then(function (r) { return r.json(); })
+    .then(function (d) { if (d && d.res) { for (var k in d.res) S.res[k] = d.res[k]; save(); render(); } })
+    .catch(function () {});
+}
+function setName(n) {
+  n = String(n || "").trim().replace(/\s+/g, " ").slice(0, 40); if (!n) return;
+  if (S.name && S.name.toLowerCase() !== n.toLowerCase()) S.res = {};   // another student: start from his own progress
+  S.name = n; save(); render(); flush(); pull();
+}
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 var ITEMS = [], UNITS = [], source = "", showTip = false;
@@ -311,10 +351,12 @@ function judge(item, alts, conf) {
     if (unsure) ok = false;
     last = {en: item.en, ok: ok, heard: top, unsure: unsure};
     S.res[item.en] = ok ? 0 : 1;
+    pushResult(item, ok ? 0 : 1, top);
   } else {
     var al = align(item.en, top), errs = al.filter(function (x) { return !x; }).length;
     last = {en: item.en, ok: errs === 0, align: al, errs: errs, heard: top};
     S.res[item.en] = errs;
+    pushResult(item, errs, top);
   }
   save(); render();
 }
@@ -389,6 +431,13 @@ function resultBox(it) {
 function render() {
   renderSecs();
   var app = document.getElementById("app"), h = "";
+  var who = document.getElementById("who");
+  who.innerHTML = syncOn() ? "👤 <b>" + esc(S.name) + "</b><button id=\"chname\">сменить</button>" : "";
+  if (PROGRESS_URL && !S.name) {
+    app.innerHTML = '<div class="card namebox"><div class="sent">Как тебя зовут?</div><div class="ru">Имя нужно, чтобы прогресс сохранялся и был виден на любом устройстве. Пиши всегда одинаково.</div>' +
+      '<input id="nm" autocomplete="name" placeholder="Например: Максим"><button class="btn main" id="nmok">Начать →</button></div>';
+    return;
+  }
   if (!canRec) h += '<div class="warn"><b>Проверка голосом здесь недоступна.</b> Она работает в Chrome (компьютер, Android) и в Safari на iPhone. ' +
     "Если ты в Telegram — нажми «⋯» → «Открыть в Safari / браузере»." + (canRecord ? " А пока можно записать себя и сравнить." : "") + "</div>";
   if (source === "builtin-fail") h += '<div class="info">Не удалось загрузить слова из таблицы — показываю встроенные. Проверь интернет или доступ к таблице по ссылке.</div>';
@@ -416,6 +465,8 @@ document.addEventListener("click", function (e) {
   if (b.hasAttribute("data-unit")) { S.unit = b.getAttribute("data-unit"); fixSec(); last = null; recBlobUrl = null; showTip = false; save(); render(); window.scrollTo(0, 0); return; }
   if (b.hasAttribute("data-sec")) { S.sec = b.getAttribute("data-sec"); last = null; recBlobUrl = null; showTip = false; save(); render(); window.scrollTo(0, 0); return; }
   if (b.id === "tipb") { showTip = true; render(); return; }
+  if (b.id === "nmok") { setName(document.getElementById("nm").value); return; }
+  if (b.id === "chname") { var n = prompt("Имя ученика (пиши всегда одинаково):", S.name); if (n) setName(n); return; }
   if (b.hasAttribute("data-say")) { say(b.getAttribute("data-say"), false); return; }
   if (b.hasAttribute("data-slow")) { say(b.getAttribute("data-slow"), true); return; }
   if (b.hasAttribute("data-go")) { go(+b.getAttribute("data-go")); return; }
@@ -426,12 +477,15 @@ document.addEventListener("click", function (e) {
 });
 // computer: Space = say it, ← → = previous / next
 document.addEventListener("keydown", function (e) {
+  if (e.target && e.target.id === "nm" && e.key === "Enter") { setName(e.target.value); return; }
   if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (!list().length || (PROGRESS_URL && !S.name)) return;
   if (e.code === "Space" && canRec) { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); startRec(cur()); }
   else if (e.key === "ArrowRight") go((idx() + 1) % list().length);
   else if (e.key === "ArrowLeft") go(Math.max(0, idx() - 1));
 });
 load();
+flush(); pull();
 })();
 </script>
 </body>
